@@ -31,6 +31,7 @@ const App = {
             window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
         }
 
+        this.updateSpeedGauge(0);
         this.updateUI();
         await this.syncWithFirebase(false);
         this.resolvePendingAddresses();
@@ -43,6 +44,31 @@ const App = {
         });
     },
 
+    updateSpeedGauge(kmh = 0) {
+        const arc = document.getElementById('speed-arc-fill');
+        if (!arc) return;
+        const maxSpeed = 140;
+        const arcLen = 282.74;
+        const clamped = Math.max(0, Math.min(maxSpeed, Number(kmh) || 0));
+        const ratio = clamped / maxSpeed;
+        arc.style.strokeDashoffset = (arcLen * (1 - ratio)).toFixed(2);
+
+        let color = '#38bdf8';
+        let glow = 'rgba(56, 189, 248, 0.75)';
+        if (clamped >= 115) {
+            color = '#ef4444';
+            glow = 'rgba(239, 68, 68, 0.85)';
+        } else if (clamped >= 90) {
+            color = '#f59e0b';
+            glow = 'rgba(245, 158, 11, 0.8)';
+        } else if (clamped >= 60) {
+            color = '#10b981';
+            glow = 'rgba(16, 185, 129, 0.8)';
+        }
+        arc.style.stroke = color;
+        arc.style.filter = clamped > 0 ? `drop-shadow(0 0 ${Math.round(6 + ratio * 10)}px ${glow})` : 'none';
+    },
+
     toggleRecordFavorite() {
         VoiceEngine.initAudio();
         this.recordAsFavorite = !this.recordAsFavorite;
@@ -52,13 +78,14 @@ const App = {
 
     updateRecordFavoriteBtn() {
         const btn = document.getElementById('btn-record-fav');
+        const lbl = document.getElementById('lbl-record-fav');
         if (!btn) return;
         if (this.recordAsFavorite) {
             btn.classList.add('active');
-            btn.innerText = '⭐ Se guardará como Favorito al finalizar';
+            if (lbl) { lbl.innerText = 'GRABANDO'; lbl.classList.add('active'); }
         } else {
             btn.classList.remove('active');
-            btn.innerText = '☆ Grabar este viaje como Favorito';
+            if (lbl) { lbl.innerText = 'GRABAR'; lbl.classList.remove('active'); }
         }
     },
 
@@ -154,21 +181,10 @@ const App = {
 
     renderFavoritesUI() {
         const favs = this.state.favoriteTrips || [];
-        const barEl = document.getElementById('quick-favorites-list');
         const modalListEl = document.getElementById('modal-favorites-list');
         const countEl = document.getElementById('count-favs');
 
         if (countEl) countEl.innerText = favs.length;
-
-        if (barEl) {
-            barEl.innerHTML = favs.length === 0
-                ? `<span class="fav-empty-hint">Sin favoritos aún. Activa "Grabar Favorito" o toca "+ Gestionar".</span>`
-                : favs.map((f, idx) => `
-                    <button class="fav-chip" onclick="App.triggerFavoriteTrip('${f.id}')">
-                        #${idx + 1} ${f.name} <span>(${f.km} km)</span>
-                    </button>
-                `).join('');
-        }
 
         if (modalListEl) {
             modalListEl.innerHTML = favs.length === 0
@@ -602,8 +618,11 @@ const App = {
         this.currentTripKm = 0.0; this.lastPos = null; this.tripStartCoords = null; this.tripEndCoords = null; this.tripStartTime = new Date();
         this.lastSaveTime = Date.now(); this.lastSavedTripKm = 0;
 
-        document.getElementById('btn-gps-toggle').innerText = '⏹ Finalizar';
-        document.getElementById('btn-gps-toggle').className = 'btn-crimson';
+        document.getElementById('btn-gps-toggle').className = 'dock-btn dock-stop';
+        const iconStart = document.getElementById('icon-gps-toggle');
+        if (iconStart) iconStart.innerHTML = '<rect x="6" y="6" width="12" height="12" rx="2"/>';
+        const lblStart = document.getElementById('lbl-gps-toggle');
+        if (lblStart) lblStart.innerText = 'PARAR';
         document.getElementById('gps-dot').className = 'dot searching';
         document.getElementById('gps-status').innerText = 'GPS: Buscando...';
         document.getElementById('speed-ring').classList.add('gps-live');
@@ -637,6 +656,7 @@ const App = {
                 }
             } else if (!this.lastPos && pos.coords.accuracy < 60) { this.lastPos = pos.coords; }
             document.getElementById('speed-display').innerText = this.currentSpeedKmh;
+            this.updateSpeedGauge(this.currentSpeedKmh);
             document.getElementById('current-trip-km').innerText = this.currentTripKm.toFixed(2);
         }, err => {
             const dot = document.getElementById('gps-dot');
@@ -651,9 +671,13 @@ const App = {
         navigator.geolocation.clearWatch(this.watchId);
         this.watchId = null; this.currentSpeedKmh = 0;
         document.getElementById('speed-display').innerText = '0';
+        this.updateSpeedGauge(0);
         document.getElementById('speed-ring').classList.remove('gps-live');
-        document.getElementById('btn-gps-toggle').innerText = '▶ Iniciar Viaje';
-        document.getElementById('btn-gps-toggle').className = 'btn-cobalt';
+        document.getElementById('btn-gps-toggle').className = 'dock-btn dock-primary';
+        const iconStop = document.getElementById('icon-gps-toggle');
+        if (iconStop) iconStop.innerHTML = '<path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.86-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/>';
+        const lblStop = document.getElementById('lbl-gps-toggle');
+        if (lblStop) lblStop.innerText = 'INICIAR';
         document.getElementById('gps-dot').className = 'dot';
         document.getElementById('gps-status').innerText = 'GPS: Off';
 

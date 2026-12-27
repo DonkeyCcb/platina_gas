@@ -54,7 +54,7 @@ body.hud-mirror { transform: scaleX(-1); background-color: #000000; }
 .util-status { font-size: 0.68rem; font-weight: 700; color: var(--cobalt-primary); background: rgba(56, 189, 248, 0.1); padding: 5px 10px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.25); }
 
 .dashboard { display: grid; grid-template-columns: 1fr; gap: 12px; flex: 1; }
-@media (min-width: 680px) and (orientation: landscape) { .dashboard { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 560px) and (orientation: landscape) { .dashboard { grid-template-columns: 1fr 1fr; } }
 
 .aero-card {
     background: var(--obsidian-card); border-radius: 22px; padding: 16px;
@@ -66,16 +66,23 @@ body.hud-mirror { transform: scaleX(-1); background-color: #000000; }
 .section-tag { font-size: 0.72rem; font-weight: 700; color: var(--text-secondary); letter-spacing: 1px; display: flex; align-items: center; gap: 6px; }
 .cost-pill { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; font-size: 0.7rem; color: var(--text-secondary); background: rgba(6,9,17,0.7); padding: 3px 8px; border-radius: 8px; border: 1px solid var(--border-subtle); }
 
-.speed-cluster { display: flex; justify-content: center; align-items: center; padding: 6px 0 14px 0; position: relative; height: 125px; }
-.speed-ring-stitch {
-    position: absolute; width: 200px; height: 100px;
-    border-top-left-radius: 100px; border-top-right-radius: 100px;
-    border: 4px dotted rgba(56, 189, 248, 0.28); border-bottom: none;
-    box-shadow: inset 0 12px 25px -10px rgba(56, 189, 248, 0.25);
-    z-index: 1;
+.speed-cluster { display: flex; justify-content: center; align-items: center; padding: 4px 0 10px 0; position: relative; height: 132px; }
+.speed-gauge-svg {
+    position: absolute; width: 224px; height: 122px; top: 4px; left: 50%;
+    transform: translateX(-50%); overflow: visible; z-index: 1; pointer-events: none;
 }
-.speed-ring-stitch.gps-live { border-color: rgba(16, 185, 129, 0.55); box-shadow: inset 0 12px 25px -10px rgba(16, 185, 129, 0.35); }
-.speed-display-container { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; margin-top: 14px; }
+.speed-arc-bg {
+    fill: none; stroke: rgba(56, 189, 248, 0.18); stroke-width: 8;
+    stroke-linecap: round; stroke-dasharray: 4 7; transition: stroke 0.3s ease;
+}
+.speed-gauge-svg.gps-live .speed-arc-bg { stroke: rgba(16, 185, 129, 0.32); }
+.speed-arc-fill {
+    fill: none; stroke: var(--cobalt-primary); stroke-width: 9;
+    stroke-linecap: round; stroke-dasharray: 282.74; stroke-dashoffset: 282.74;
+    transition: stroke-dashoffset 0.35s ease-out, stroke 0.35s ease, filter 0.35s ease;
+    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.7));
+}
+.speed-display-container { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; margin-top: 24px; }
 .speed-value { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; font-size: 3.9rem; font-weight: 800; line-height: 1; color: var(--text-primary); }
 .speed-unit { font-size: 0.72rem; font-weight: 700; color: var(--text-secondary); letter-spacing: 3px; margin-top: 4px; }
 
@@ -86,35 +93,44 @@ body.hud-mirror { transform: scaleX(-1); background-color: #000000; }
 .highlight-cobalt { color: var(--cobalt-primary); }
 .highlight-amber { color: var(--accent-amber); }
 
-.favorites-quick-bar {
-    margin-top: 10px; background: rgba(6, 9, 17, 0.65); border: 1px solid rgba(56, 189, 248, 0.2);
-    border-radius: 14px; padding: 8px 10px;
+.action-dock-5 {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+    margin-top: 12px; align-items: start;
 }
-.fav-bar-header {
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 0.65rem; font-weight: 800; color: var(--cobalt-primary); letter-spacing: 0.5px; margin-bottom: 6px;
+.dock-item {
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
 }
-.fav-manage-btn {
-    background: rgba(56, 189, 248, 0.15); color: var(--cobalt-primary);
-    padding: 3px 8px; border-radius: 6px; font-size: 0.65rem; box-shadow: none;
+.dock-btn {
+    width: 100%; aspect-ratio: 1 / 1; max-width: 62px; padding: 0;
+    border-radius: 15px; background: rgba(20, 29, 46, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.2); color: #cbd5e1;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transition: transform 0.12s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
-.fav-chips-scroll { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
-.fav-chip {
-    background: linear-gradient(135deg, #1e293b, #0f172a); border: 1px solid rgba(56, 189, 248, 0.35);
-    color: var(--text-primary); padding: 7px 10px; border-radius: 10px; font-size: 0.74rem;
-    white-space: nowrap; flex-shrink: 0; box-shadow: none;
+.dock-btn svg { width: 24px; height: 24px; }
+.dock-btn.dock-record {
+    border-color: rgba(245, 158, 11, 0.42); color: var(--accent-amber);
+    background: rgba(245, 158, 11, 0.08);
 }
-.fav-chip span { color: var(--accent-amber); font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; font-size: 0.7rem; }
-.fav-empty-hint { font-size: 0.7rem; color: var(--text-secondary); font-style: italic; }
-
-.btn-record-fav {
-    width: 100%; margin-top: 8px; padding: 9px 10px; font-size: 0.78rem;
-    border: 1px dashed rgba(245, 158, 11, 0.45); color: var(--text-secondary);
+.dock-btn.dock-record.active {
+    background: rgba(245, 158, 11, 0.24); border-color: var(--accent-amber);
+    color: #fde68a; box-shadow: 0 0 16px rgba(245, 158, 11, 0.45);
 }
-.btn-record-fav.active {
-    background: rgba(245, 158, 11, 0.2); border: 1px solid var(--accent-amber);
-    color: #fde68a; box-shadow: 0 0 12px rgba(245, 158, 11, 0.25);
+.dock-btn.dock-primary {
+    background: linear-gradient(135deg, #38bdf8, #0284c7); color: #ffffff;
+    border: none; box-shadow: 0 0 18px rgba(56, 189, 248, 0.5);
 }
+.dock-btn.dock-stop {
+    background: linear-gradient(135deg, #ef4444, #dc2626); color: #ffffff;
+    border: none; box-shadow: 0 0 18px rgba(239, 68, 68, 0.55);
+}
+.dock-label {
+    font-size: 0.58rem; font-weight: 700; color: var(--text-secondary);
+    letter-spacing: 0.4px; text-transform: uppercase; text-align: center;
+    line-height: 1; white-space: nowrap;
+}
+.dock-label.active { color: var(--accent-amber); }
 
 .fuel-top-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px; }
 .fuel-big-reading { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; font-size: 2.1rem; font-weight: 800; line-height: 1; }
