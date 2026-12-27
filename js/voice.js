@@ -1,12 +1,32 @@
 const VoiceEngine = {
     audioCtx: null,
+    voiceAudioEl: null,
+    audioUnlocked: false,
+    lastAudioUrl: null,
 
     initAudio() {
         if (!this.audioCtx) {
             const Ctx = window.AudioContext || window.webkitAudioContext;
             if (Ctx) this.audioCtx = new Ctx();
         }
-        if (this.audioCtx && this.audioCtx.state === 'suspended') this.audioCtx.resume();
+        if (this.audioCtx && this.audioCtx.state === 'suspended') {
+            this.audioCtx.resume().catch(() => {});
+        }
+        if (!this.voiceAudioEl) {
+            this.voiceAudioEl = new Audio();
+            this.voiceAudioEl.setAttribute('playsinline', '');
+        }
+        if (!this.audioUnlocked && this.voiceAudioEl) {
+            this.voiceAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+            const p = this.voiceAudioEl.play();
+            if (p && typeof p.then === 'function') {
+                p.then(() => {
+                    this.voiceAudioEl.pause();
+                    this.voiceAudioEl.currentTime = 0;
+                    this.audioUnlocked = true;
+                }).catch(() => {});
+            }
+        }
     },
 
     playBeep(type = 'normal') {
@@ -30,6 +50,7 @@ const VoiceEngine = {
 
     async speak(text, isCritical, state, onStartCallback, onEndCallback) {
         const vBadge = document.getElementById('voice-engine-badge');
+        this.initAudio();
         if (onStartCallback) onStartCallback();
         this.playBeep(isCritical ? 'critical' : 'normal');
 
@@ -59,7 +80,7 @@ const VoiceEngine = {
                     const part = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
                     if (part?.data) {
                         if (vBadge) vBadge.innerText = `🎙️ IA (${state.aiVoice})`;
-                        this.playRawPcmAsWav(part.data, 24000, onEndCallback);
+                        this.playRawPcmAsWav(part.data, 24000, onEndCallback, text);
                         return;
                     }
                 }
@@ -70,7 +91,7 @@ const VoiceEngine = {
         this.speakLocalModern(text, onEndCallback);
     },
 
-    playRawPcmAsWav(base64Pcm, sampleRate = 24000, onEndCallback) {
+    playRawPcmAsWav(base64Pcm, sampleRate = 24000, onEndCallback, fallbackText = "") {
         try {
             const binary = atob(base64Pcm);
             const pcmLen = binary.length;
@@ -100,15 +121,22 @@ const VoiceEngine = {
             }
 
             const blob = new Blob([wavBuffer], { type: 'audio/wav' });
+            if (this.lastAudioUrl) URL.revokeObjectURL(this.lastAudioUrl);
             const url = URL.createObjectURL(blob);
-            const audio = new Audio(url);
+            this.lastAudioUrl = url;
+
+            if (!this.voiceAudioEl) this.voiceAudioEl = new Audio();
+            const audio = this.voiceAudioEl;
             audio.onended = () => {
-                URL.revokeObjectURL(url);
                 if (onEndCallback) onEndCallback();
             };
-            audio.play().catch(() => this.speakLocalModern("", onEndCallback));
+            audio.onerror = () => {
+                this.speakLocalModern(fallbackText, onEndCallback);
+            };
+            audio.src = url;
+            audio.play().catch(() => this.speakLocalModern(fallbackText, onEndCallback));
         } catch (e) {
-            if (onEndCallback) onEndCallback();
+            this.speakLocalModern(fallbackText, onEndCallback);
         }
     },
 

@@ -13,6 +13,8 @@ const App = {
     },
     watchId: null, lastPos: null, currentTripKm: 0.0, currentSpeedKmh: 0,
     tripStartCoords: null, tripEndCoords: null, tripStartTime: null,
+    lastSaveTime: 0, lastSavedTripKm: 0,
+    recordAsFavorite: false, pendingFavoriteTrip: null,
     playlist: [], currentTrackIdx: 0, userVolume: 0.85, weatherSummary: "",
     calculatedHistEfficiency: null,
 
@@ -39,6 +41,68 @@ const App = {
             this.resolvePendingAddresses();
             this.checkWeather(false);
         });
+    },
+
+    toggleRecordFavorite() {
+        VoiceEngine.initAudio();
+        this.recordAsFavorite = !this.recordAsFavorite;
+        this.updateRecordFavoriteBtn();
+        VoiceEngine.playBeep('normal');
+    },
+
+    updateRecordFavoriteBtn() {
+        const btn = document.getElementById('btn-record-fav');
+        if (!btn) return;
+        if (this.recordAsFavorite) {
+            btn.classList.add('active');
+            btn.innerText = '⭐ Se guardará como Favorito al finalizar';
+        } else {
+            btn.classList.remove('active');
+            btn.innerText = '☆ Grabar este viaje como Favorito';
+        }
+    },
+
+    openSaveRecordedFavoriteModal(tripObj) {
+        this.pendingFavoriteTrip = tripObj;
+        document.getElementById('rec-fav-km').innerText = `${tripObj.km.toFixed(2)} km`;
+        document.getElementById('rec-fav-fuel').innerText = `-${tripObj.fuelUsed.toFixed(2)} L`;
+        document.getElementById('input-rec-fav-name').value = '';
+        document.getElementById('save-fav-modal').style.display = 'flex';
+        setTimeout(() => {
+            const inp = document.getElementById('input-rec-fav-name');
+            if (inp) inp.focus();
+        }, 120);
+    },
+
+    confirmRecordedFavorite() {
+        const trip = this.pendingFavoriteTrip;
+        if (!trip) { this.closeModal('save-fav-modal'); return; }
+        const rawName = document.getElementById('input-rec-fav-name').value.trim();
+        const label = rawName || `Ruta ${trip.date} (${trip.startTime})`;
+
+        if (!this.state.favoriteTrips) this.state.favoriteTrips = [];
+        this.state.favoriteTrips.push({
+            id: 'fav_' + Date.now(),
+            sourceTripId: trip.id,
+            name: label,
+            startAddress: trip.startAddress,
+            endAddress: trip.endAddress,
+            startLat: trip.startLat, startLon: trip.startLon,
+            endLat: trip.endLat, endLon: trip.endLon,
+            addressResolved: trip.addressResolved,
+            km: trip.km
+        });
+
+        this.pendingFavoriteTrip = null;
+        this.saveLocalState(true);
+        this.pushToFirebase();
+        this.closeModal('save-fav-modal');
+        this.triggerAlert(`Viaje favorito ${label} de ${trip.km.toFixed(1)} kilómetros guardado.`, false);
+    },
+
+    cancelRecordedFavorite() {
+        this.pendingFavoriteTrip = null;
+        this.closeModal('save-fav-modal');
     },
 
     computeHistoricalEfficiency() {
@@ -98,7 +162,7 @@ const App = {
 
         if (barEl) {
             barEl.innerHTML = favs.length === 0
-                ? `<span class="fav-empty-hint">Sin favoritos aún. Toca "+ Gestionar" para guardar escuela, trabajo o casa.</span>`
+                ? `<span class="fav-empty-hint">Sin favoritos aún. Activa "Grabar Favorito" o toca "+ Gestionar".</span>`
                 : favs.map((f, idx) => `
                     <button class="fav-chip" onclick="App.triggerFavoriteTrip('${f.id}')">
                         #${idx + 1} ${f.name} <span>(${f.km} km)</span>
@@ -424,10 +488,11 @@ const App = {
                 const favs = this.mergeById(this.state.favoriteTrips || [], remote.favoriteTrips || []);
 
                 if ((remote.lastUpdated || 0) > (this.state.lastUpdated || 0)) {
+                    const localKey = this.state.geminiApiKey || localStorage.getItem('platina_gemini_key') || "";
                     this.state = {
                         ...this.state, ...remote,
                         trips, refuelCycles: cycles, favoriteTrips: favs,
-                        geminiApiKey: this.state.geminiApiKey || remote.geminiApiKey || ""
+                        geminiApiKey: localKey
                     };
                     this.saveLocalState(false);
                     if (manual) this.triggerAlert('Datos sincronizados con la nube.', false);
@@ -443,7 +508,9 @@ const App = {
     async pushToFirebase() {
         if (!navigator.onLine) return;
         try {
-            await fetch(FIREBASE_URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(this.state) });
+            const payload = { ...this.state };
+            delete payload.geminiApiKey;
+            await fetch(FIREBASE_URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
             document.getElementById('cloud-status').innerText = '☁️ OK';
         } catch (e) {}
     },
@@ -460,16 +527,38 @@ const App = {
     },
 
     async resolvePendingAddresses() {
-        if (!navigator.onLine || !this.state.trips) return;
+        if (!navigator.onLine) return;
         let changed = false;
-        for (let t of this.state.trips) {
+        const trips = this.state.trips || [];
+        const favs = this.state.favoriteTrips || [];
+
+        for (let t of trips) {
             if (!t.addressResolved && t.startLat && t.endLat) {
                 const s = await this.geocode(t.startLat, t.startLon);
                 await new Promise(r => setTimeout(r, 1100));
                 const e = await this.geocode(t.endLat, t.endLon);
-                if (s && e) { t.startAddress = s; t.endAddress = e; t.addressResolved = true; changed = true; }
+                if (s && e) {
+                    t.startAddress = s; t.endAddress = e; t.addressResolved = true; changed = true;
+                    favs.forEach(f => {
+                        if (f.sourceTripId === t.id) {
+                            f.startAddress = s; f.endAddress = e; f.addressResolved = true;
+                        }
+                    });
+                }
             }
         }
+
+        for (let f of favs) {
+            if (f.addressResolved === false && f.startLat && f.endLat) {
+                const s = await this.geocode(f.startLat, f.startLon);
+                await new Promise(r => setTimeout(r, 1100));
+                const e = await this.geocode(f.endLat, f.endLon);
+                if (s && e) {
+                    f.startAddress = s; f.endAddress = e; f.addressResolved = true; changed = true;
+                }
+            }
+        }
+
         if (changed) { this.saveLocalState(true); this.pushToFirebase(); }
     },
 
@@ -511,9 +600,12 @@ const App = {
         if (!navigator.geolocation) return alert('GPS no soportado.');
         if ('wakeLock' in navigator) { try { await navigator.wakeLock.request('screen'); } catch (e) {} }
         this.currentTripKm = 0.0; this.lastPos = null; this.tripStartCoords = null; this.tripEndCoords = null; this.tripStartTime = new Date();
+        this.lastSaveTime = Date.now(); this.lastSavedTripKm = 0;
+
         document.getElementById('btn-gps-toggle').innerText = '⏹ Finalizar';
         document.getElementById('btn-gps-toggle').className = 'btn-crimson';
         document.getElementById('gps-dot').className = 'dot searching';
+        document.getElementById('gps-status').innerText = 'GPS: Buscando...';
         document.getElementById('speed-ring').classList.add('gps-live');
         this.updateUI();
 
@@ -529,12 +621,30 @@ const App = {
                 if (dist > 0.008) {
                     this.currentTripKm += dist; this.state.refuelOdoKm += dist; this.state.lifetimeOdoKm += dist;
                     this.state.currentFuel = Math.max(0, this.state.currentFuel - (dist / this.state.efficiency));
-                    this.lastPos = pos.coords; this.saveLocalState(true);
+                    this.lastPos = pos.coords;
+
+                    const nowMs = Date.now();
+                    const pct = (this.state.currentFuel / this.state.tankCapacity) * 100;
+                    const needsAlertCheck = (pct <= 25 && !this.state.lowFuelAlerted) || (pct <= 15 && !this.state.criticalFuelAlerted);
+                    if (needsAlertCheck || (nowMs - this.lastSaveTime >= 5000) || (this.currentTripKm - this.lastSavedTripKm >= 0.05)) {
+                        this.lastSaveTime = nowMs;
+                        this.lastSavedTripKm = this.currentTripKm;
+                        this.saveLocalState(true);
+                    } else {
+                        document.getElementById('refuel-odo-km').innerText = (this.state.refuelOdoKm || 0).toFixed(1);
+                        document.getElementById('fuel-liters').innerText = this.state.currentFuel.toFixed(1);
+                    }
                 }
             } else if (!this.lastPos && pos.coords.accuracy < 60) { this.lastPos = pos.coords; }
             document.getElementById('speed-display').innerText = this.currentSpeedKmh;
             document.getElementById('current-trip-km').innerText = this.currentTripKm.toFixed(2);
-        }, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+        }, err => {
+            const dot = document.getElementById('gps-dot');
+            const st = document.getElementById('gps-status');
+            if (dot) dot.className = 'dot error';
+            const msgs = { 1: 'GPS: Sin permiso', 2: 'GPS: Sin señal', 3: 'GPS: Tiempo agotado' };
+            if (st) st.innerText = msgs[err.code] || 'GPS: Error';
+        }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
     },
 
     stopTrip() {
@@ -555,8 +665,9 @@ const App = {
             };
         }
 
+        let recordedTripObj = null;
         if (this.currentTripKm >= 0.02) {
-            this.state.trips.unshift({
+            recordedTripObj = {
                 id: Date.now(), date: now.toLocaleDateString('es-MX'),
                 startTime: this.tripStartTime.toLocaleTimeString('es-MX', {hour:'2-digit', minute:'2-digit'}),
                 endTime: now.toLocaleTimeString('es-MX', {hour:'2-digit', minute:'2-digit'}),
@@ -566,14 +677,26 @@ const App = {
                 startLat: this.tripStartCoords?.lat, startLon: this.tripStartCoords?.lon,
                 endLat: this.tripEndCoords?.lat, endLon: this.tripEndCoords?.lon,
                 startAddress: "Calculando calle...", endAddress: "Calculando calle...", addressResolved: false
-            });
+            };
+            this.state.trips.unshift(recordedTripObj);
             this.state.cycleTripsCount = (this.state.cycleTripsCount || 0) + 1;
         }
+
+        const shouldSaveFav = this.recordAsFavorite && recordedTripObj !== null;
+        this.recordAsFavorite = false;
+        this.updateRecordFavoriteBtn();
+
         this.currentTripKm = 0.0;
         document.getElementById('current-trip-km').innerText = '0.00';
         this.saveLocalState(true); this.pushToFirebase(); this.resolvePendingAddresses();
-        if (this.state.planToRefuelToday) this.triggerAlert('Viaje finalizado. No olvides registrar tus litros si recargaste.', false);
-        else VoiceEngine.playBeep('normal');
+
+        if (shouldSaveFav) {
+            this.openSaveRecordedFavoriteModal(recordedTripObj);
+        } else if (this.state.planToRefuelToday) {
+            this.triggerAlert('Viaje finalizado. No olvides registrar tus litros si recargaste.', false);
+        } else {
+            VoiceEngine.playBeep('normal');
+        }
     },
 
     openRefuelModal() {
