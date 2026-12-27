@@ -6,7 +6,10 @@
     <meta name="theme-color" content="#060911">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Platina v7.2 — Donkey Cockpit OS</title>
+    <meta name="apple-mobile-web-app-title" content="Platina OS">
+    <title>Platina v8.0 — Donkey Cockpit OS</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/aero-cobalt.css">
 </head>
@@ -83,11 +86,14 @@
                     <button class="fav-manage-btn" onclick="App.openManualTripModal('favorites')">+ Gestionar</button>
                 </div>
                 <div id="quick-favorites-list" class="fav-chips-scroll">
-                    <span class="fav-empty-hint">Sin favoritos aún. Toca "+ Gestionar" para agregar.</span>
+                    <span class="fav-empty-hint">Sin favoritos aún. Activa "Grabar Favorito" o toca "+ Gestionar".</span>
                 </div>
             </div>
 
             <div>
+                <button id="btn-record-fav" class="btn-obsidian btn-record-fav" onclick="App.toggleRecordFavorite()">
+                    ☆ Grabar este viaje como Favorito
+                </button>
                 <div class="btn-grid">
                     <button id="btn-gps-toggle" class="btn-cobalt" onclick="App.handleStartStopClick()">▶ Iniciar Viaje</button>
                     <button class="btn-obsidian" onclick="App.openManualTripModal('manual')">＋ Viaje / Favorito</button>
@@ -172,7 +178,7 @@
     </section>
 
     <footer class="cockpit-footer">
-        <div><span class="dot active" style="display:inline-block;margin-right:6px;"></span>DONKEY COCKPIT OS v7.2</div>
+        <div><span class="dot active" style="display:inline-block;margin-right:6px;"></span>DONKEY COCKPIT OS v8.0</div>
         <div><span style="color:var(--cobalt-primary);">ECU: OK</span> &nbsp;|&nbsp; <span id="footer-parked-status">PIN: LISTO</span></div>
     </footer>
 
@@ -302,7 +308,7 @@
     <div id="settings-modal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
-                <div class="modal-title">⚙️ Calibración & Cabina v7.2</div>
+                <div class="modal-title">⚙️ Calibración & Cabina v8.0</div>
                 <button class="btn-obsidian" style="padding:4px 10px;" onclick="App.closeModal('settings-modal')">✕</button>
             </div>
 
@@ -356,7 +362,7 @@
                 </select>
             </div>
             <div class="form-group">
-                <label>Gemini API Key:</label>
+                <label>Gemini API Key (Solo Local):</label>
                 <input type="password" id="input-gemini-key" placeholder="AIzaSy...">
             </div>
             <div class="form-group">
@@ -368,6 +374,31 @@
                 <button class="btn-obsidian" onclick="App.closeModal('settings-modal')">Cerrar</button>
             </div>
             <button class="btn-cobalt" style="width:100%;margin-top:10px;" onclick="App.syncWithFirebase(true)">🔄 Forzar Sync Firebase</button>
+        </div>
+    </div>
+
+    <!-- MODAL 6: GUARDAR VIAJE GRABADO COMO FAVORITO -->
+    <div id="save-fav-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">⭐ Guardar Viaje Favorito</div>
+                <button class="btn-obsidian" style="padding:4px 10px;" onclick="App.cancelRecordedFavorite()">✕</button>
+            </div>
+            <div class="confirm-preview-box" style="margin-bottom:12px;">
+                <div class="preview-row"><span>Distancia grabada:</span> <strong id="rec-fav-km" class="highlight-cobalt">0.00 km</strong></div>
+                <div class="preview-row"><span>Consumo calculado:</span> <strong id="rec-fav-fuel" class="highlight-amber">-0.00 L</strong></div>
+            </div>
+            <div class="form-group">
+                <label>Nombre corto del viaje periódico:</label>
+                <input type="text" id="input-rec-fav-name" placeholder="Ej. Casa - Escuela, Trabajo">
+            </div>
+            <p style="font-size:0.72rem;color:var(--text-secondary);margin-bottom:12px;">
+                Si estás sin red, las calles se completarán automáticamente al recuperar conexión.
+            </p>
+            <div class="btn-grid">
+                <button class="btn-cobalt" onclick="App.confirmRecordedFavorite()">⭐ Guardar Favorito</button>
+                <button class="btn-obsidian" onclick="App.cancelRecordedFavorite()">Omitir</button>
+            </div>
         </div>
     </div>
 

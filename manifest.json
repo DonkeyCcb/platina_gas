@@ -1,0 +1,25 @@
+{
+  "name": "Platina v8.0 — Donkey Cockpit OS",
+  "short_name": "Platina OS",
+  "description": "Tablero digital GPS y control de tanque virtual para Nissan Platina",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060911",
+  "theme_color": "#060911",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
