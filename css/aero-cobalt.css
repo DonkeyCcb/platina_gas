@@ -146,35 +146,36 @@ body.hud-mirror { transform: scaleX(-1); background-color: #000000; background-i
 /* Velocímetro SVG con arco degradado + marcas radiales */
 .speed-cluster {
     display: flex; justify-content: center; align-items: center;
-    padding: 4px 0 8px 0; position: relative; height: 136px;
+    padding: 4px 0 6px 0; position: relative; height: 170px;
 }
 .speed-gauge-svg {
-    position: absolute; width: 232px; height: 126px; top: 4px; left: 50%;
-    transform: translateX(-50%); overflow: visible; z-index: 1; pointer-events: none;
+    position: absolute; width: min(92%, 300px); height: auto;
+    top: 50%; left: 50%; transform: translate(-50%, -50%);
+    overflow: visible; z-index: 1; pointer-events: none;
 }
 .speed-arc-bg {
-    fill: none; stroke: rgba(148, 163, 184, 0.22); stroke-width: 9;
+    fill: none; stroke: rgba(148, 163, 184, 0.22); stroke-width: 9.5;
     stroke-linecap: round; transition: stroke 0.3s ease;
 }
 .speed-gauge-svg.gps-live .speed-arc-bg { stroke: rgba(148, 163, 184, 0.3); }
 .speed-tick { stroke: rgba(148, 163, 184, 0.28); stroke-width: 1.5; stroke-linecap: round; }
 .speed-tick.major { stroke: rgba(148, 163, 184, 0.55); stroke-width: 2; }
 .speed-arc-fill {
-    fill: none; stroke: url(#speedGradNormal); stroke-width: 9;
+    fill: none; stroke: url(#speedGradNormal); stroke-width: 9.5;
     stroke-linecap: round; stroke-dasharray: 282.74; stroke-dashoffset: 282.74;
     transition: stroke-dashoffset 0.35s ease-out, filter 0.35s ease;
 }
 .speed-display-container {
     position: relative; z-index: 2; display: flex; flex-direction: column;
-    align-items: center; margin-top: 26px;
+    align-items: center; margin-top: 38px;
 }
 .speed-value {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-    font-size: 3.9rem; font-weight: 800; line-height: 1; color: var(--text-primary);
+    font-size: 4.2rem; font-weight: 800; line-height: 1; color: var(--text-primary);
 }
 .speed-unit {
-    font-size: 0.74rem; font-weight: 700; color: var(--text-secondary);
-    letter-spacing: 3px; margin-top: 4px;
+    font-size: 0.78rem; font-weight: 700; color: var(--text-secondary);
+    letter-spacing: 3.5px; margin-top: 6px;
 }
 
 .metrics-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
@@ -422,10 +423,11 @@ button:active { transform: scale(0.96); }
     .action-dock-5 .dock-btn svg { width: 20px; height: 20px; }
     .action-dock-5 .dock-label { font-size: 0.52rem; }
 
-    .speed-cluster { height: 112px; padding: 2px 0 4px 0; }
-    .speed-gauge-svg { width: 204px; height: 110px; top: 2px; }
-    .speed-display-container { margin-top: 22px; }
-    .speed-value { font-size: 3.3rem; }
+    .speed-cluster { flex: 1; height: auto; min-height: 158px; padding: 2px 0 4px 0; }
+    .speed-gauge-svg { width: min(94%, 308px); height: auto; top: 50%; transform: translate(-50%, -48%); }
+    .speed-display-container { margin-top: 36px; }
+    .speed-value { font-size: 3.85rem; }
+    .speed-unit { font-size: 0.74rem; letter-spacing: 3.2px; margin-top: 5px; }
     .metric-tile { padding: 8px 8px; }
     .metric-val { font-size: 1.15rem; }
     .fuel-big-reading { font-size: 2.05rem; }
