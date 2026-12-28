@@ -1,4 +1,4 @@
-const CACHE = 'platina-v10-0';
+const CACHE = 'platina-v12-0';
 const ASSETS = [
     './',
     './index.html',

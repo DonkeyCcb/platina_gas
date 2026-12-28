@@ -53,19 +53,18 @@ const App = {
         const ratio = clamped / maxSpeed;
         arc.style.strokeDashoffset = (arcLen * (1 - ratio)).toFixed(2);
 
-        let color = '#38bdf8';
-        let glow = 'rgba(56, 189, 248, 0.75)';
+        let strokeVal = 'url(#speedGradNormal)';
+        let glow = 'rgba(56, 189, 248, 0.65)';
         if (clamped >= 115) {
-            color = '#ef4444';
-            glow = 'rgba(239, 68, 68, 0.85)';
+            strokeVal = 'url(#speedGradHigh)';
+            glow = 'rgba(239, 68, 68, 0.78)';
         } else if (clamped >= 90) {
-            color = '#f59e0b';
-            glow = 'rgba(245, 158, 11, 0.8)';
-        } else if (clamped >= 60) {
-            color = '#10b981';
-            glow = 'rgba(16, 185, 129, 0.8)';
+            strokeVal = 'url(#speedGradFast)';
+            glow = 'rgba(245, 158, 11, 0.72)';
+        } else if (clamped >= 50) {
+            glow = 'rgba(45, 212, 191, 0.72)';
         }
-        arc.style.stroke = color;
+        arc.style.stroke = strokeVal;
         arc.style.filter = clamped > 0 ? `drop-shadow(0 0 ${Math.round(6 + ratio * 10)}px ${glow})` : 'none';
     },
 
@@ -624,12 +623,14 @@ const App = {
         const lblStart = document.getElementById('lbl-gps-toggle');
         if (lblStart) lblStart.innerText = 'PARAR';
         document.getElementById('gps-dot').className = 'dot searching';
+        const gp1 = document.getElementById('gps-pill'); if (gp1) gp1.className = 'pill-badge gps-searching';
         document.getElementById('gps-status').innerText = 'GPS: Buscando...';
         document.getElementById('speed-ring').classList.add('gps-live');
         this.updateUI();
 
         this.watchId = navigator.geolocation.watchPosition(pos => {
             document.getElementById('gps-dot').className = 'dot active';
+            const gp2 = document.getElementById('gps-pill'); if (gp2) gp2.className = 'pill-badge gps-on';
             document.getElementById('gps-status').innerText = `GPS ±${Math.round(pos.coords.accuracy)}m`;
             this.currentSpeedKmh = (pos.coords.speed && pos.coords.speed > 0) ? Math.round(pos.coords.speed * 3.6) : 0;
             if (!this.tripStartCoords && pos.coords.accuracy < 65) this.tripStartCoords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
@@ -662,6 +663,7 @@ const App = {
             const dot = document.getElementById('gps-dot');
             const st = document.getElementById('gps-status');
             if (dot) dot.className = 'dot error';
+            const gpErr = document.getElementById('gps-pill'); if (gpErr) gpErr.className = 'pill-badge gps-off';
             const msgs = { 1: 'GPS: Sin permiso', 2: 'GPS: Sin señal', 3: 'GPS: Tiempo agotado' };
             if (st) st.innerText = msgs[err.code] || 'GPS: Error';
         }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
@@ -679,6 +681,7 @@ const App = {
         const lblStop = document.getElementById('lbl-gps-toggle');
         if (lblStop) lblStop.innerText = 'INICIAR';
         document.getElementById('gps-dot').className = 'dot';
+        const gpOff = document.getElementById('gps-pill'); if (gpOff) gpOff.className = 'pill-badge gps-off';
         document.getElementById('gps-status').innerText = 'GPS: Off';
 
         const now = new Date();
@@ -888,10 +891,12 @@ const App = {
 
         const banner = document.getElementById('alert-banner');
         if (pct <= 15) {
-            banner.style.display = 'flex'; banner.innerText = `🚨 RESERVA CRÍTICA: ${this.state.currentFuel.toFixed(1)} L`;
+            banner.style.display = 'flex';
+            banner.innerHTML = `🚨 <span class="alert-long">RESERVA </span>CRÍTICA: ${this.state.currentFuel.toFixed(1)} L`;
             if (!this.state.criticalFuelAlerted) { this.triggerAlert(`Oye Mario, estamos en reserva crítica. Quedan solo ${Math.round(this.state.currentFuel)} litros.`, true); this.state.criticalFuelAlerted = true; }
         } else if (pct <= 25) {
-            banner.style.display = 'flex'; banner.innerText = `⚠️ NIVEL BAJO: ${this.state.currentFuel.toFixed(1)} L`;
+            banner.style.display = 'flex';
+            banner.innerHTML = `⚠️ <span class="alert-long">NIVEL </span>BAJO: ${this.state.currentFuel.toFixed(1)} L`;
             if (!this.state.lowFuelAlerted) { this.triggerAlert(`Aviso de cabina: nivel bajo de gasolina, nos quedan ${Math.round(this.state.currentFuel)} litros.`, false); this.state.lowFuelAlerted = true; }
         } else { banner.style.display = 'none'; this.state.lowFuelAlerted = false; this.state.criticalFuelAlerted = false; }
     },

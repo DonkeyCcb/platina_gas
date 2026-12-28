@@ -7,7 +7,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Platina OS">
-    <title>Platina v10.0 — Donkey Cockpit OS</title>
+    <title>Platina v12.0 — Donkey Cockpit OS</title>
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
@@ -17,7 +17,7 @@
     <!-- Cabecera Principal con Fecha/Hora al Centro -->
     <header class="telemetry-header">
         <div class="header-left">
-            <div class="pill-badge">
+            <div id="gps-pill" class="pill-badge gps-off">
                 <div id="gps-dot" class="dot"></div>
                 <span id="gps-status">GPS: Off</span>
             </div>
@@ -37,15 +37,9 @@
         </div>
     </header>
 
-    <!-- Barra de Herramientas Rápidas -->
-    <div class="cockpit-utility-bar">
-        <button class="util-btn" onclick="App.toggleHudMode()">🪞 HUD</button>
-        <button class="util-btn" onclick="App.openParkedCarLocation()">📍 Auto</button>
-        <div id="voice-engine-badge" class="util-status">🎙️ Voz: Lista</div>
-    </div>
 
-    <!-- Banners -->
-    <div id="alert-banner" class="banner">⚠️ ¡NIVEL DE GASOLINA BAJO!</div>
+
+    <!-- Recordatorio de Recarga -->
     <div id="refuel-reminder-banner" class="banner">
         <span>⛽ Recordatorio: Hoy planeaste recargar gas</span>
         <button class="btn-amber" style="padding:4px 10px;font-size:0.75rem;" onclick="App.openRefuelModal()">Cargar</button>
@@ -53,8 +47,25 @@
 
     <!-- Tablero Principal -->
     <main class="dashboard">
+        <!-- Utilidades Rápidas (arriba en vertical, columna izquierda sobre Telemetría en horizontal) -->
+        <div class="utility-strip">
+            <button class="util-btn" onclick="App.toggleHudMode()">
+                <svg class="util-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l3.5-5.5"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/>
+                </svg>
+                <span>HUD</span>
+            </button>
+            <button class="util-btn" onclick="App.openParkedCarLocation()">
+                <svg class="util-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M12 14.2V21M3.6 9.5h16.8"/>
+                </svg>
+                <span>Auto</span>
+            </button>
+            <div id="voice-engine-badge" class="util-status">🎙️ Voz: Lista</div>
+        </div>
+
         <!-- Tarjeta 1: Velocímetro y Ruta -->
-        <section class="aero-card">
+        <section class="aero-card card-telemetry">
             <div class="card-top-bar">
                 <div class="section-tag">⚡ TELEMETRÍA DE RUTA</div>
                 <div class="cost-pill">Costo: <span id="cost-per-km">$--</span>/km</div>
@@ -62,7 +73,48 @@
 
             <div class="speed-cluster">
                 <svg id="speed-ring" class="speed-gauge-svg" viewBox="0 0 220 120" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="speedGradNormal" x1="0%" y1="100%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#38bdf8"/>
+                            <stop offset="55%" stop-color="#2dd4bf"/>
+                            <stop offset="100%" stop-color="#4ade80"/>
+                        </linearGradient>
+                        <linearGradient id="speedGradFast" x1="0%" y1="100%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#38bdf8"/>
+                            <stop offset="50%" stop-color="#4ade80"/>
+                            <stop offset="100%" stop-color="#f59e0b"/>
+                        </linearGradient>
+                        <linearGradient id="speedGradHigh" x1="0%" y1="100%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#f59e0b"/>
+                            <stop offset="100%" stop-color="#ef4444"/>
+                        </linearGradient>
+                    </defs>
                     <path class="speed-arc-bg" d="M 20 105 A 90 90 0 0 1 200 105" />
+                    <line class="speed-tick major" x1="42.0" y1="105.0" x2="31.0" y2="105.0" />
+                    <line class="speed-tick" x1="37.6" y1="95.5" x2="31.7" y2="94.7" />
+                    <line class="speed-tick" x1="39.5" y1="86.1" x2="33.7" y2="84.6" />
+                    <line class="speed-tick" x1="42.6" y1="77.1" x2="37.0" y2="74.8" />
+                    <line class="speed-tick major" x1="51.1" y1="71.0" x2="41.6" y2="65.5" />
+                    <line class="speed-tick" x1="52.1" y1="60.6" x2="47.3" y2="56.9" />
+                    <line class="speed-tick" x1="58.4" y1="53.4" x2="54.1" y2="49.1" />
+                    <line class="speed-tick" x1="65.6" y1="47.1" x2="61.9" y2="42.3" />
+                    <line class="speed-tick major" x1="76.0" y1="46.1" x2="70.5" y2="36.6" />
+                    <line class="speed-tick" x1="82.1" y1="37.6" x2="79.8" y2="32.0" />
+                    <line class="speed-tick" x1="91.1" y1="34.5" x2="89.6" y2="28.7" />
+                    <line class="speed-tick" x1="100.5" y1="32.6" x2="99.7" y2="26.7" />
+                    <line class="speed-tick major" x1="110.0" y1="37.0" x2="110.0" y2="26.0" />
+                    <line class="speed-tick" x1="119.5" y1="32.6" x2="120.3" y2="26.7" />
+                    <line class="speed-tick" x1="128.9" y1="34.5" x2="130.4" y2="28.7" />
+                    <line class="speed-tick" x1="137.9" y1="37.6" x2="140.2" y2="32.0" />
+                    <line class="speed-tick major" x1="144.0" y1="46.1" x2="149.5" y2="36.6" />
+                    <line class="speed-tick" x1="154.4" y1="47.1" x2="158.1" y2="42.3" />
+                    <line class="speed-tick" x1="161.6" y1="53.4" x2="165.9" y2="49.1" />
+                    <line class="speed-tick" x1="167.9" y1="60.6" x2="172.7" y2="56.9" />
+                    <line class="speed-tick major" x1="168.9" y1="71.0" x2="178.4" y2="65.5" />
+                    <line class="speed-tick" x1="177.4" y1="77.1" x2="183.0" y2="74.8" />
+                    <line class="speed-tick" x1="180.5" y1="86.1" x2="186.3" y2="84.6" />
+                    <line class="speed-tick" x1="182.4" y1="95.5" x2="188.3" y2="94.7" />
+                    <line class="speed-tick major" x1="178.0" y1="105.0" x2="189.0" y2="105.0" />
                     <path id="speed-arc-fill" class="speed-arc-fill" d="M 20 105 A 90 90 0 0 1 200 105" />
                 </svg>
                 <div class="speed-display-container">
@@ -82,8 +134,10 @@
                 </div>
             </div>
 
-            <!-- Barra de Acción Rápida (5 Íconos) -->
-            <div class="action-dock-5">
+        </section>
+
+        <!-- Barra de Acción Rápida (5 Íconos: inferior en vertical, lateral derecha en horizontal) -->
+        <aside class="action-dock-5">
                 <div class="dock-item">
                     <button class="dock-btn" onclick="App.openManualTripModal('favorites')" aria-label="Viajes Frecuentes">
                         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -133,14 +187,14 @@
                     </button>
                     <span class="dock-label">HISTORIAL</span>
                 </div>
-            </div>
-        </section>
+            </aside>
 
         <!-- Tarjeta 2: Tanque Virtual -->
-        <section class="aero-card">
+        <section class="aero-card card-fuel">
             <div>
-                <div class="fuel-top-row">
-                    <div class="section-tag">⛽ TANQUE VIRTUAL</div>
+                <div class="section-tag fuel-card-title">⛽ TANQUE VIRTUAL</div>
+                <div class="fuel-status-row">
+                    <div id="alert-banner" class="alert-pill-inline" role="alert">⚠️ NIVEL BAJO: 9.0 L</div>
                     <div class="fuel-big-reading"><span id="fuel-liters">50.0</span> <small class="highlight-cobalt">L</small></div>
                 </div>
 
@@ -210,7 +264,7 @@
     </section>
 
     <footer class="cockpit-footer">
-        <div><span class="dot active" style="display:inline-block;margin-right:6px;"></span>DONKEY COCKPIT OS v10.0</div>
+        <div><span class="dot active" style="display:inline-block;margin-right:6px;"></span>DONKEY COCKPIT OS v12.0</div>
         <div><span style="color:var(--cobalt-primary);">ECU: OK</span> &nbsp;|&nbsp; <span id="footer-parked-status">PIN: LISTO</span></div>
     </footer>
 
@@ -340,7 +394,7 @@
     <div id="settings-modal" class="modal">
         <div class="modal-content">
             <div class="modal-header">
-                <div class="modal-title">⚙️ Calibración & Cabina v10.0</div>
+                <div class="modal-title">⚙️ Calibración & Cabina v12.0</div>
                 <button class="btn-obsidian" style="padding:4px 10px;" onclick="App.closeModal('settings-modal')">✕</button>
             </div>
 
